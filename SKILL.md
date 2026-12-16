@@ -53,3 +53,24 @@ spawn them; if not, simulate the roles as interleaved passes and say so.
   token streaming.
 - If a role fails or times out, say which one and what is unverified
   instead of silently continuing.
+
+## Speed rules (v0.2, benchmarked)
+
+Parallelism is the point; these rules keep it from backfiring.
+
+1. **Partial retry, never full rerun.** When some parallel calls fail,
+   retry only the failed items once and report the rest as results.
+   Rerunning everything throws away the speed win. Benchmark (5 endpoints,
+   5 rounds): sequential median 3,969ms / 12% failures; parallel 1,292ms
+   (3.1x) / 28% failures; parallel + partial retry 1,823ms (2.2x) / 4%
+   failures. Concurrency raises failure rates on tunnelled/flaky
+   endpoints — retry is what makes parallel safe to use.
+2. **Check permissions before queueing.** Verify tool/platform access
+   scope first; route actions that would be blocked to an alternative
+   path before they fail mid-flight.
+3. **Freshness over status.** Never trust an "ok" flag alone. Cross-check
+   timestamps, cache age, and TTL fields. A stale ok is not ok.
+4. **Timeout budget per role.** Cap each role's wait so the slowest call
+   cannot eat the whole task. Report what timed out as unverified.
+5. **Benchmarks carry conditions.** Any speed claim states targets,
+   rounds, and failure rate alongside the time.
